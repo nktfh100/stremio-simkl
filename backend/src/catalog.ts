@@ -220,10 +220,5 @@ export const buildCatalog = async (
 		.sort(sortComparators[sort || defaultSort])
 		.slice(skip, skip + CATALOG_PAGE_SIZE);
 
-	const catalogItems: CatalogItem[] = [];
-	for (const item of pageItems) {
-		catalogItems.push(await toCatalogItem(item, list));
-	}
-
-	return catalogItems;
+	return Promise.all(pageItems.map((item) => toCatalogItem(item, list)));
 };

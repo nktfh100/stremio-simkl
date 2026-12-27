@@ -82,3 +82,33 @@ describe('getTMDBMeta', () => {
 		expect(await getTMDBMeta('', StremioMediaType.Movie)).toBeNull();
 	});
 });
+
+describe('TMDB rate limit', () => {
+	it('starts at most 20 requests per second and 10 at once', async () => {
+		vi.resetModules();
+		const { getTMDBMeta: getMeta } = await import('@/tmdb');
+		const startTimes: number[] = [];
+		let active = 0;
+		let maxActive = 0;
+		nock(TMDB_API)
+			.get(/movie/)
+			.times(25)
+			.reply(200, async () => {
+				startTimes.push(Date.now());
+				maxActive = Math.max(maxActive, ++active);
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				active--;
+				return tmdbMovie;
+			});
+
+		const results = await Promise.all(
+			Array.from({ length: 25 }, (_, id) =>
+				getMeta(String(id + 1), StremioMediaType.Movie),
+			),
+		);
+
+		expect(results).toEqual(Array(25).fill(tmdbMovie));
+		expect(maxActive).toBeLessThanOrEqual(10);
+		expect(startTimes[20] - startTimes[0]).toBeGreaterThan(900);
+	});
+});

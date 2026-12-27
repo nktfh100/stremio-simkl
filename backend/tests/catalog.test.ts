@@ -249,6 +249,22 @@ describe('catalog items', () => {
 		]);
 	});
 
+	it('keeps the order when TMDB answers out of order', async () => {
+		vi.mocked(getTMDBMeta).mockImplementation(async (id) => {
+			await new Promise((resolve) => setTimeout(resolve, id === '1' ? 20 : 0));
+			return tmdbMovie;
+		});
+
+		expect(
+			await getNames(createRequest({ sort: SortOption.TITLE }), {
+				movies: [
+					createMovie('A', { ids: { tmdb: '1' } }),
+					createMovie('B', { ids: { tmdb: '2' } }),
+				],
+			}),
+		).toEqual(['A', 'B']);
+	});
+
 	it('uses RPDB posters when they are enabled', async () => {
 		getConfig().rpdb.enabled = true;
 		vi.mocked(getTMDBMeta).mockResolvedValue(tmdbMovie);

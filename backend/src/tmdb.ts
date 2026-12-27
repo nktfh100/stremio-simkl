@@ -1,4 +1,5 @@
 import axios from 'axios';
+import PQueue from 'p-queue';
 
 import { readCache, writeCache } from '@/lib/jsonCache';
 import { CleanedTMDBMovie, CleanedTMDBShow } from '@/types';
@@ -15,6 +16,14 @@ const tmdbAxios = axios.create({
 	headers: {
 		Authorization: `Bearer ${getConfig().tmdbApiKey}`,
 	},
+});
+
+// TMDB allows about 40 requests per second
+const tmdbQueue = new PQueue({
+	concurrency: 10,
+	interval: 1000,
+	intervalCap: 20,
+	strict: true,
 });
 
 const cacheTTL = 60 * 60 * 24 * 30;
@@ -61,7 +70,9 @@ export async function getTMDBMeta(
 	if (cached !== undefined) return cached;
 
 	try {
-		const result = await tmdbAxios.get(`/${endpoint.path}/${tmdbId}`);
+		const result = await tmdbQueue.add(() =>
+			tmdbAxios.get(`/${endpoint.path}/${tmdbId}`),
+		);
 
 		const cleanedMeta = endpoint.clean(result.data);
 
