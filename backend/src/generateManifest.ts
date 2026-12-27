@@ -1,5 +1,6 @@
 import { slugify } from '@/utils';
 import { SelectedCatalog, catalogExtra, catalogsData } from '@shared/catalogs';
+import { ADDON_VERSION } from '@shared/version';
 
 export default function generateManifest(
 	user: string,
@@ -30,7 +31,7 @@ export default function generateManifest(
 
 	return {
 		id,
-		version: '0.3.2',
+		version: ADDON_VERSION,
 		name: 'Simkl Watchlists',
 		description,
 		logo: 'https://eu.simkl.in/img_favicon/v2/favicon-192x192.png',
@@ -38,7 +39,7 @@ export default function generateManifest(
 		resources: ['catalog'],
 		types: ['movie', 'series', 'anime'],
 		behaviorHints: {
-			configurable: !configured,
+			configurable: true,
 			configurationRequired: !configured,
 		},
 	};

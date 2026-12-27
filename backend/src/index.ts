@@ -1,65 +1,18 @@
-import cors from 'cors';
-import express, { ErrorRequestHandler } from 'express';
-
+import { createApp } from '@/app';
 import { connectToRedis } from '@/cache';
+import { closeDatabase, initDatabase } from '@/db';
 import { initEncryption } from '@/encryption';
-import registerCatalogRoute from '@/routes/catalog';
-import registerGenerateLinkRoute from '@/routes/generateLink';
-import registerManifestRoute from '@/routes/manifest';
-
-import registerConfigureRoute from './routes/configure';
-import { initMetrics, metricsEndpoint, metricsMiddleware } from './metrics';
 
 // import { publishToCentral } from "stremio-addon-sdk";
 import { getConfig } from './lib/config';
-import { httpLogger } from './lib/httpLogger';
 import { logger } from './lib/logger';
-import { requestContextMiddleware } from './lib/requestContext';
 
 const config = getConfig();
 
 initEncryption();
+initDatabase();
 
-const app = express();
-
-app.use(httpLogger);
-app.use(requestContextMiddleware);
-app.use(cors());
-app.use(express.json());
-
-if (config.enableMetrics) {
-	initMetrics();
-	app.use(metricsMiddleware);
-	app.get('/metrics', metricsEndpoint);
-}
-
-app.get('/', (_req, res) => {
-	res.redirect(config.frontendUrl);
-});
-
-app.get('/health', (_req, res) => {
-	res.send('OK');
-});
-
-registerManifestRoute(app);
-registerConfigureRoute(app);
-registerGenerateLinkRoute(app);
-registerCatalogRoute(app);
-
-const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
-	const status = error.status || 500;
-
-	if (status >= 500) {
-		req.log.error({ err: error }, 'Request failed');
-		res.status(500).send({ error: 'Internal Server Error' });
-		return;
-	}
-
-	req.log.warn({ err: error }, 'Request rejected');
-	res.status(status).send({ error: error.message });
-};
-
-app.use(errorHandler);
+const app = createApp();
 
 if (config.redis.enabled) {
 	connectToRedis().catch((error) =>
@@ -86,5 +39,8 @@ process.on('SIGTERM', () => {
 	logger.info('Shutting down');
 
 	server.closeIdleConnections();
-	server.close(() => process.exit(0));
+	server.close(() => {
+		closeDatabase();
+		process.exit(0);
+	});
 });

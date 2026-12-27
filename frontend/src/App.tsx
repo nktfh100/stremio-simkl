@@ -1,20 +1,21 @@
 import Balancer from 'react-wrap-balancer';
-import GenerateLink from '@/components/GenerateLink/GenerateLink';
-import LinkBtn from './components/LinkBtn/LinkBtn';
-import SimklAuth from '@/components/SimklAuth/SimklAuth';
+
+import LinkBtn from '@/components/LinkBtn/LinkBtn';
+import Setup from '@/components/Setup/Setup';
+import { useSetup } from '@/hooks/useSetup';
+import { authStartUrl, loginFailed } from '@/lib/session';
 import styles from '@/App.module.scss';
-import useAppStore from '@/lib/appStore';
-import { SelectCatalogs } from './components/SelectCatalogs/SelectCatalogs';
+import { ADDON_VERSION } from '@shared/version';
 
 export default function App() {
-	const simklCode = useAppStore((state) => state.code);
-	const installLink = useAppStore((state) => state.installLink);
+	const { addonKey, setup, isLoading, loadFailed, retryLoad, clearSetup } =
+		useSetup();
 
 	return (
 		<div className={styles['app']}>
 			<div
 				className={`${styles['content']} ${
-					simklCode && !installLink ? styles['content--expanded'] : ''
+					addonKey ? styles['content--expanded'] : ''
 				}`}
 			>
 				<div className={styles['logos']}>
@@ -23,7 +24,7 @@ export default function App() {
 					<img src="/simkl-logo.webp" alt="Simkl Logo" />
 				</div>
 				<h1 className={styles['title']}>Stremio Simkl Watchlists</h1>
-				<h2 className={styles['version']}>v0.3.2</h2>
+				<h2 className={styles['version']}>v{ADDON_VERSION}</h2>
 
 				<h2 className={styles['description']}>
 					<Balancer>
@@ -31,19 +32,36 @@ export default function App() {
 					</Balancer>
 				</h2>
 
-				{simklCode && !installLink && <SelectCatalogs />}
+				{loginFailed && (
+					<p className={styles['error']} role="alert">
+						Could not connect to Simkl. Please try again.
+					</p>
+				)}
 
-				<div className={styles['button-container']}>
-					{!simklCode && <SimklAuth />}
+				{!addonKey && (
+					<div className={styles['button-container']}>
+						<LinkBtn href={authStartUrl}>Connect with Simkl</LinkBtn>
+					</div>
+				)}
 
-					{simklCode && !installLink ? <GenerateLink /> : null}
+				{isLoading && (
+					<p className={styles['status']} aria-live="polite">
+						Loading installation…
+					</p>
+				)}
 
-					{simklCode && installLink ? (
-						<LinkBtn href={installLink} colorsReversed={true}>
-							Install
-						</LinkBtn>
-					) : null}
-				</div>
+				{loadFailed && (
+					<>
+						<p className={styles['error']} role="alert">
+							Could not load your installation.
+						</p>
+						<LinkBtn onClick={retryLoad}>Try again</LinkBtn>
+					</>
+				)}
+
+				{setup && (
+					<Setup addonKey={addonKey} setup={setup} onDeleted={clearSetup} />
+				)}
 			</div>
 		</div>
 	);

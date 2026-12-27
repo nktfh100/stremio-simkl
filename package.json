@@ -10,11 +10,18 @@
     "start:redis": "docker compose -f docker-compose-dev.yaml up -d",
     "dev:frontend": "cd frontend && npm run dev",
     "dev:backend": "cd backend && npm run dev",
-    "dev": "concurrently \"npm run start:redis\" \"npm run dev:frontend\" \"npm run dev:backend\""
+    "dev": "concurrently \"npm run start:redis\" \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "prepare": "husky",
+    "check:backend": "cd backend && npm run lint && npm run format:check && npm run build && npm test",
+    "check:frontend": "cd frontend && npm run lint && npm run format:check && npm run build",
+    "check": "concurrently --kill-others-on-fail \"npm:check:*\""
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
     "concurrently": "^9.1.2"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
   }
 }

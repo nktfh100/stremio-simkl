@@ -151,6 +151,7 @@ export interface SimklShow {
 	user_rating: null | number;
 	last_watched: string;
 	next_to_watch: null | string;
+	next_to_watch_info?: { date?: null | string };
 	watched_episodes_count: number;
 	total_episodes_count: number;
 	not_aired_episodes_count: number;

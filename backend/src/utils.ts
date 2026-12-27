@@ -9,7 +9,6 @@ import {
 	SortOption,
 	allCatalogs,
 	allSortOptions,
-	defaultSelectedCatalogs,
 	resolveSort,
 } from '@shared/catalogs';
 import { StremioMediaType } from './lib/mediaTypes';
@@ -89,9 +88,7 @@ export function cleanTMDBMovieMeta(meta: TMDBMovieResponse): CleanedTMDBMovie {
 	};
 }
 
-export function validateCatalogs(catalogs: unknown): SelectedCatalog[] {
-	if (!Array.isArray(catalogs)) return defaultSelectedCatalogs;
-
+export function validateCatalogs(catalogs: any[]): SelectedCatalog[] {
 	const valid = catalogs
 		.map((entry) => (typeof entry === 'string' ? { catalog: entry } : entry))
 		.filter((entry) => entry && allCatalogs.includes(entry.catalog))
@@ -107,4 +104,12 @@ export function validateCatalogs(catalogs: unknown): SelectedCatalog[] {
 
 export function parseSortOption(sort: string | null): SortOption | null {
 	return allSortOptions.find((option) => option === sort) ?? null;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+export function nowSeconds(): number {
+	return Math.floor(Date.now() / 1000);
 }

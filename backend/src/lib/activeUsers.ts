@@ -1,12 +1,11 @@
 import { createHash } from 'node:crypto';
 
 import getClient from '@/cache';
+import { nowSeconds } from '@/utils';
 
 import { getLogger } from './requestContext';
 
 const KEY = 'users:active';
-
-const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 export const hashToken = (simklToken: string) =>
 	createHash('sha256').update(simklToken).digest('hex').slice(0, 12);

@@ -38,6 +38,17 @@ a {
 	color: inherit;
 }
 
+a:focus-visible,
+button:focus-visible {
+	outline: 3px solid #2255de;
+	outline-offset: 3px;
+}
+
+button:disabled {
+	cursor: wait;
+	opacity: 0.7;
+}
+
 @media (max-width: 900px) {
 	body::after {
 		content: none;

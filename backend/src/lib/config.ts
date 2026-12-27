@@ -3,7 +3,12 @@ import dotenv from 'dotenv';
 export type Config = {
 	simkl: {
 		clientId: string;
+	};
+	simklV2: {
+		clientId: string;
 		clientSecret: string;
+		redirectUri: string;
+		appName: string;
 	};
 	encryption: {
 		key: string;
@@ -28,25 +33,47 @@ export type Config = {
 	tmdbApiKey: string;
 	backendHost: string;
 	frontendUrl: string;
-	enableMetrics: boolean;
+	metrics: {
+		enabled: boolean;
+		user: string;
+		password: string;
+	};
+	sqlite: {
+		path: string;
+	};
 };
 
 let config: Config | null = null;
+
+const requiredEnv = (name: string): string => {
+	const value = process.env[name];
+	if (!value) {
+		throw new Error(`${name} is required`);
+	}
+
+	return value;
+};
 
 export const loadConfig = (): Config => {
 	dotenv.config();
 
 	const env = process.env.NODE_ENV || 'development';
 	const isProduction = env === 'production';
+	const metricsEnabled = process.env.ENABLE_METRICS === 'true';
 
 	return {
 		simkl: {
 			clientId: process.env.SIMKL_CLIENT_ID || '',
-			clientSecret: process.env.SIMKL_CLIENT_SECRET || '',
+		},
+		simklV2: {
+			clientId: requiredEnv('SIMKL_V2_CLIENT_ID'),
+			clientSecret: requiredEnv('SIMKL_V2_CLIENT_SECRET'),
+			redirectUri: requiredEnv('SIMKL_V2_REDIRECT_URI'),
+			appName: process.env.SIMKL_V2_APP_NAME || 'stremio-simkl',
 		},
 		encryption: {
-			key: process.env.ENCRYPTION_KEY || '',
-			salt: process.env.ENCRYPTION_SALT || '',
+			key: requiredEnv('ENCRYPTION_KEY'),
+			salt: requiredEnv('ENCRYPTION_SALT'),
 		},
 		tmdbApiKey: process.env.TMDB_API_KEY || '',
 		redis: {
@@ -67,7 +94,14 @@ export const loadConfig = (): Config => {
 		port: parseInt(process.env.PORT || '43001'),
 		backendHost: process.env.BACKEND_HOST || '',
 		frontendUrl: process.env.FRONTEND_URL || '',
-		enableMetrics: process.env.ENABLE_METRICS === 'true',
+		metrics: {
+			enabled: metricsEnabled,
+			user: metricsEnabled ? requiredEnv('METRICS_USER') : '',
+			password: metricsEnabled ? requiredEnv('METRICS_PASSWORD') : '',
+		},
+		sqlite: {
+			path: requiredEnv('SQLITE_PATH'),
+		},
 	};
 };
 

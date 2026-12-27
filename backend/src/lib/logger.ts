@@ -4,6 +4,11 @@ import { getConfig } from './config';
 
 const config = getConfig();
 
+export const serializeError = (error: Error) => {
+	const { type, name, message, code, stack } = stdSerializers.err(error);
+	return { type, name, message, code, stack };
+};
+
 export const logger = pino({
 	level: config.log.level,
 	base: { service: 'stremio-simkl-backend', env: config.env },
@@ -16,14 +21,21 @@ export const logger = pino({
 		'req.headers.cookie',
 		'simklToken',
 		'*.simklToken',
+		'accessToken',
+		'*.accessToken',
+		'refreshToken',
+		'*.refreshToken',
+		'codeVerifier',
+		'*.codeVerifier',
+		'addonKey',
+		'*.addonKey',
+		'installLink',
+		'*.installLink',
 		'token',
 		'*.token',
 	],
 	serializers: {
-		err: (error) => {
-			const { type, name, message, code, stack } = stdSerializers.err(error);
-			return { type, name, message, code, stack };
-		},
+		err: serializeError,
 	},
 	transport:
 		config.env !== 'production'

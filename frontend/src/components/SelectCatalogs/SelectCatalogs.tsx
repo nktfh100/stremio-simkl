@@ -2,29 +2,56 @@ import { useState } from 'react';
 import styles from './SelectCatalogs.module.scss';
 import {
 	CatalogType,
+	SelectedCatalog,
 	SortOption,
 	allCatalogs,
 	defaultCatalogSort,
-	defaultCatalogs,
 } from '@shared/catalogs';
 import { CatalogItem } from './CatalogItem';
-import { setSelectedCatalogs } from '@/lib/appStore';
 
 import { DndProvider } from 'react-dnd-multi-backend';
 import { HTML5toTouch } from 'rdndmb-html5-to-touch';
 
-export const SelectCatalogs = () => {
-	const [orderedCatalogs, setOrderedCatalogs] = useState(
-		allCatalogs.map((c) => ({
-			name: c,
-			selected: defaultCatalogs.includes(c),
-			sort: defaultCatalogSort(c),
-		})),
+type CatalogSelection = {
+	name: CatalogType;
+	selected: boolean;
+	sort: SortOption;
+};
+
+const toCatalogSelections = (selectedCatalogs: SelectedCatalog[]) => {
+	const selectedCatalogsByName = new Map(
+		selectedCatalogs.map(({ catalog, sort }) => [catalog, sort]),
+	);
+	const selected = selectedCatalogs.map(({ catalog, sort }) => ({
+		name: catalog,
+		selected: true,
+		sort,
+	}));
+	const unselected = allCatalogs
+		.filter((catalog) => !selectedCatalogsByName.has(catalog))
+		.map((catalog) => ({
+			name: catalog,
+			selected: false,
+			sort: defaultCatalogSort(catalog),
+		}));
+
+	return [...selected, ...unselected];
+};
+
+export const SelectCatalogs = ({
+	selectedCatalogs,
+	onChange,
+}: {
+	selectedCatalogs: SelectedCatalog[];
+	onChange: (catalogs: SelectedCatalog[]) => void;
+}) => {
+	const [orderedCatalogs, setOrderedCatalogs] = useState<CatalogSelection[]>(
+		() => toCatalogSelections(selectedCatalogs),
 	);
 
-	const updateCatalogs = (catalogs: typeof orderedCatalogs) => {
+	const updateCatalogs = (catalogs: CatalogSelection[]) => {
 		setOrderedCatalogs(catalogs);
-		setSelectedCatalogs(
+		onChange(
 			catalogs
 				.filter((c) => c.selected)
 				.map(({ name, sort }) => ({ catalog: name, sort })),

@@ -20,7 +20,7 @@ export enum StremioMediaType {
 }
 
 export const convertStremioMediaTypeToSimkl = (
-	type: StremioMediaType,
+	type: string,
 ): SimklMediaType | null => {
 	switch (type) {
 		case StremioMediaType.Movie:
@@ -32,8 +32,4 @@ export const convertStremioMediaTypeToSimkl = (
 		default:
 			return null;
 	}
-};
-
-export const validateStremioMediaType = (type: string): boolean => {
-	return Object.values(StremioMediaType).includes(type as StremioMediaType);
 };

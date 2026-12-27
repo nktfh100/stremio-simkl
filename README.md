@@ -9,19 +9,24 @@ Stremio addon to display your Simkl Watchlists.
 ## Features
 
 - Choose which Simkl catalogs to show + reorder support
-- Sort each Simkl catalog by recently added, last watched, rating, year or title.
+- Sort each Simkl catalog by recently added, last watched, rating, year or title. Series and anime can also be sorted by total episodes, your progress or next episode date.
 - Optional RPDB posters.
 
 
 ## Development
 
+Node.js 26 or newer is required.
+
 1. Create `.env` files inside the `backend` and `frontend` folders based on the `.env.example` files.
 
-2. You will need a TMDB API key, an RPDB API key (optional), a Simkl app, and an encryption key and salt.
+2. You will need a TMDB API key, an RPDB API key (optional), Simkl V2 app, and an encryption key and salt.
 
    - To create a Simkl app, visit: [Simkl Developer Settings](https://simkl.com/settings/developer/).
    - Generate `ENCRYPTION_KEY` and `ENCRYPTION_SALT` with `openssl rand -hex 32`.
    - Changing encryption key/salt invalidates existing install links.
+   - Register the V2 app as a Simkl **Server apps & services** app. Its redirect URI must exactly match `SIMKL_V2_REDIRECT_URI`.
+   - Set `SQLITE_PATH` to a persistent local path. In Docker, mount `/data` and use `/data/stremio-simkl.sqlite`.
+   - When `ENABLE_METRICS=true`, set both `METRICS_USER` and `METRICS_PASSWORD`.
 
 3. Install dependencies for both the frontend and backend:
 
@@ -42,9 +47,17 @@ This will run the following commands concurrently:
 
 
 
+To run the backend tests with a coverage report:
+
+```bash
+cd backend && npm test
+```
+
+A Husky pre-commit hook runs the lint, formatting, build, and test checks for both apps before each commit. To run them yourself, use `npm run check`.
+
 ## Tech Stack
 
-The backend is a simple and stateless express server that uses redis to cache the TMDB API responses.
+The backend uses SQLite for V2 installations and Redis to cache Simkl lists and TMDB API responses.
 
 The user configuration for the addon (Simkl user token) is encrypted using aes-192-cbc.
 
@@ -64,7 +77,6 @@ The user configuration for the addon (Simkl user token) is encrypted using aes-1
 - Typescript
 - React
 - Vite
-- Zustand (state management)
 - Sass
 - React DnD (drag and drop)
 
