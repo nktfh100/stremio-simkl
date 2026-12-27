@@ -1,1 +1,1 @@
-export const ADDON_VERSION = '0.3.2';
+export const ADDON_VERSION = '0.4.0';
