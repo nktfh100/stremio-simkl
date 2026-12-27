@@ -6,19 +6,9 @@ import { SimklMediaType } from '@/lib/mediaTypes';
 import { deleteWatchLists, getWatchList } from '@/watchList';
 
 import { SIMKL_API, createMovie } from './helpers/fixtures';
+import { redis, store } from './helpers/redis';
 
 vi.mock('@/cache', () => ({ default: vi.fn() }));
-
-const store = new Map<string, string>();
-const redis = {
-	get: vi.fn(async (key: string) => store.get(key) ?? null),
-	set: vi.fn(async (key: string, value: string, _options: { EX: number }) => {
-		store.set(key, value);
-	}),
-	del: vi.fn(async (keys: string[]) => {
-		keys.forEach((key) => store.delete(key));
-	}),
-};
 
 const activitiesKey = 'simkl:activities:1';
 const listKey = 'simkl:list:1:movies:completed';
