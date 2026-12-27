@@ -62,6 +62,16 @@ export default function App() {
 				{setup && (
 					<Setup addonKey={addonKey} setup={setup} onDeleted={clearSetup} />
 				)}
+
+				<footer className={styles['credits']}>
+					<a href="https://www.themoviedb.org">
+						<img src="/tmdb-logo.svg" alt="TMDB" />
+					</a>
+					<p>
+						This product uses the TMDB API but is not endorsed or certified by
+						TMDB.
+					</p>
+				</footer>
 			</div>
 		</div>
 	);
