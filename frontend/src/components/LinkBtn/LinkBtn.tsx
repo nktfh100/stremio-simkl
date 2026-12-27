@@ -5,25 +5,37 @@ export default function LinkBtn({
 	children,
 	onClick,
 	colorsReversed,
+	disabled,
 }: {
 	href?: string;
 	onClick?: () => void;
 	children: React.ReactNode;
 	colorsReversed?: boolean;
+	disabled?: boolean;
 }) {
 	const className = `${styles['link-btn']} ${
 		colorsReversed ? styles['link-btn--reversed'] : ''
 	}`;
 	if (href) {
 		return (
-			<a href={href} className={className}>
+			<a
+				href={disabled ? undefined : href}
+				onClick={onClick}
+				aria-disabled={disabled}
+				className={className}
+			>
 				{children}
 			</a>
 		);
 	}
 
 	return (
-		<button onClick={onClick} className={className}>
+		<button
+			type="button"
+			onClick={onClick}
+			className={className}
+			disabled={disabled}
+		>
 			{children}
 		</button>
 	);

@@ -11,6 +11,7 @@ body,
 }
 
 body {
+	position: relative;
 	color: #1d1d1d;
 	background-color: #4e4e4e;
 	font-family: 'Roboto';
@@ -36,6 +37,17 @@ body::after {
 a {
 	text-decoration: none;
 	color: inherit;
+}
+
+a:focus-visible,
+button:focus-visible {
+	outline: 3px solid #2255de;
+	outline-offset: 3px;
+}
+
+button:disabled {
+	cursor: wait;
+	opacity: 0.7;
 }
 
 @media (max-width: 900px) {

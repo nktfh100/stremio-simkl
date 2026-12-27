@@ -1,50 +1,61 @@
-import { Express, Response } from 'express';
+import { Express } from 'express';
 
-import { generateCatalog } from '@/controllers/catalogController';
+import { buildCatalog, getSimklListType, parseCatalogExtra } from '@/catalog';
+import { decryptConfig } from '@/encryption';
+import { hashToken, markUserActive } from '@/lib/activeUsers';
 import { getConfig } from '@/lib/config';
-import { StremioMediaType, validateStremioMediaType } from '@/lib/mediaTypes';
-import { parseSortOption } from '@/utils';
+import {
+	StremioMediaType,
+	convertStremioMediaTypeToSimkl,
+} from '@/lib/mediaTypes';
+import { getSimklUserWatchList } from '@/simkl';
 
-// Cache for 5 minute
-const setCacheControl = (res: Response) => {
-	if (getConfig().env === 'production') {
-		res.set('Cache-Control', `public, max-age=${60 * 5}`);
-	}
-};
-
-export default async function registerCatalogRoute(app: Express) {
+export default function registerCatalogRoute(app: Express) {
 	app.get(
 		'/:config/catalog/:type/:list/:extra?.json',
 		async (req, res, next) => {
 			try {
-				if (!validateStremioMediaType(req.params.type)) {
+				const simklMediaType = convertStremioMediaTypeToSimkl(req.params.type);
+				if (!simklMediaType) {
 					res.status(400).send({ error: 'Invalid list type' });
 					return;
 				}
 
-				const extra = new URLSearchParams(req.params.extra);
-
-				const stremioItems = await generateCatalog(
-					req.params.config,
-					req.params.type as StremioMediaType,
-					req.params.list,
-					Math.max(0, parseInt(extra.get('skip') || '0') || 0),
-					50,
-					parseSortOption(extra.get('Sort')),
-				);
-
-				if (!Array.isArray(stremioItems)) {
-					res.status(stremioItems.status).send({ error: stremioItems.error });
+				const config = decryptConfig(req.params.config);
+				if (!config.simklToken) {
+					res.status(400).send({ error: 'Invalid config' });
 					return;
 				}
 
-				setCacheControl(res);
+				markUserActive(hashToken(config.simklToken));
 
-				res.send({
-					metas: stremioItems,
-				});
-			} catch (err) {
-				next(err);
+				const userHistory = await getSimklUserWatchList(
+					config.simklToken,
+					simklMediaType,
+					getSimklListType(req.params.list),
+				);
+				if (!userHistory) {
+					res.status(500).send({ error: 'Error fetching user history' });
+					return;
+				}
+
+				const items = await buildCatalog(
+					{
+						mediaType: req.params.type as StremioMediaType,
+						catalogName: req.params.list,
+						...parseCatalogExtra(req.params.extra),
+						selectedCatalogs: config.selectedCatalogs,
+					},
+					userHistory,
+				);
+
+				if (getConfig().env === 'production') {
+					res.set('Cache-Control', `public, max-age=${60 * 5}`);
+				}
+
+				res.send({ metas: items });
+			} catch (error) {
+				next(error);
 			}
 		},
 	);

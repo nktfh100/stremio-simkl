@@ -111,17 +111,14 @@ export const CatalogItem = ({
 			className={styles['catalog-item']}
 			data-handler-id={handlerId}
 		>
-			<div
-				className={styles['catalog-checkbox-container']}
-				onClick={() => toggleSelect(catalog)}
-			>
+			<label className={styles['catalog-checkbox-container']}>
 				<input
 					type="checkbox"
 					checked={isSelected}
 					onChange={() => toggleSelect(catalog)}
 					className={styles['catalog-checkbox']}
 				/>
-			</div>
+			</label>
 			<span ref={dragHandleRef} className={styles['drag-handle']}>
 				☰
 			</span>

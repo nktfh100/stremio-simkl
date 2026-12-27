@@ -1,0 +1,11 @@
+.error-boundary {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 1rem;
+	min-height: 100dvh;
+	padding: 2rem;
+	color: #1d1d1d;
+	text-align: center;
+}

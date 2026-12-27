@@ -4,8 +4,12 @@ export enum SortOption {
 	MY_RATING = 'My Rating',
 	YEAR = 'Year',
 	TITLE = 'Title',
+	TOTAL_EPISODES = 'Total Episodes',
+	PROGRESS = 'My Progress',
+	NEXT_EPISODE = 'Next Episode Date',
 }
 
+// V1 links store sort options by position, so only add new ones at the end
 export const allSortOptions = Object.values(SortOption);
 
 export enum CatalogType {
@@ -45,10 +49,22 @@ export type SelectedCatalog = {
 
 const isPlanToWatch = (catalog: string) => catalog.includes('plan-to-watch');
 
-export const catalogSortOptions = (catalog: string) =>
-	isPlanToWatch(catalog)
-		? [SortOption.RECENTLY_ADDED, SortOption.YEAR, SortOption.TITLE]
-		: allSortOptions;
+const isMovieCatalog = (catalog: string) => catalog.endsWith('-movie');
+
+const isWatching = (catalog: string) => catalog.includes('watching');
+
+export const catalogSortOptions = (catalog: string) => [
+	SortOption.RECENTLY_ADDED,
+	...(isPlanToWatch(catalog)
+		? []
+		: [SortOption.LAST_WATCHED, SortOption.MY_RATING]),
+	SortOption.YEAR,
+	SortOption.TITLE,
+	...(isMovieCatalog(catalog) ? [] : [SortOption.TOTAL_EPISODES]),
+	...(isWatching(catalog)
+		? [SortOption.PROGRESS, SortOption.NEXT_EPISODE]
+		: []),
+];
 
 export const defaultCatalogSort = (catalog: string) =>
 	isPlanToWatch(catalog) ? SortOption.YEAR : SortOption.LAST_WATCHED;
@@ -63,12 +79,6 @@ export const toSelectedCatalogs = (
 	catalogs.map((catalog) => ({ catalog, sort: defaultCatalogSort(catalog) }));
 
 export const defaultSelectedCatalogs = toSelectedCatalogs(defaultCatalogs);
-
-export const catalogToInt = (catalog: CatalogType) => {
-	return allCatalogs.indexOf(catalog);
-};
-
-export const sortToInt = (sort: SortOption) => allSortOptions.indexOf(sort);
 
 export const catalogExtra = (catalog: CatalogType, sort: SortOption) => [
 	{

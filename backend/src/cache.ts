@@ -4,6 +4,8 @@ import { logger } from './lib/logger';
 
 const log = logger.child({ module: 'redis' });
 
+const maxReconnectDelayMs = 10_000;
+
 let client: RedisClientType;
 
 export async function connectToRedis() {
@@ -17,16 +19,8 @@ export async function connectToRedis() {
 		socket: {
 			port: config.redis.port,
 			host: config.redis.host,
-			reconnectStrategy: function (retries) {
-				if (retries > 20) {
-					log.error(
-						'Too many attempts to reconnect. Redis connection was terminated',
-					);
-					return new Error('Too many retries.');
-				} else {
-					return retries * 500;
-				}
-			},
+			reconnectStrategy: (retries) =>
+				Math.min(retries * 500, maxReconnectDelayMs),
 		},
 	});
 

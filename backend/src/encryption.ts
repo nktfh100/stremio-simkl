@@ -3,13 +3,12 @@ import {
 	SelectedCatalog,
 	allCatalogs,
 	allSortOptions,
-	catalogToInt,
 	resolveSort,
-	sortToInt,
 	toSelectedCatalogs,
 } from '@shared/catalogs';
 import { getConfig } from './lib/config';
 import { getLogger } from './lib/requestContext';
+import { isRecord } from './utils';
 
 const algorithm = 'aes-192-cbc';
 let key: Buffer;
@@ -27,75 +26,57 @@ type EncryptedConfig = {
 };
 
 export function initEncryption() {
-	const envKey = getConfig().encryption.key;
-	const envSalt = getConfig().encryption.salt;
-
-	if (!envKey || !envSalt) {
-		throw new Error('Encryption key or salt not found!');
-	}
-
+	const { key: envKey, salt: envSalt } = getConfig().encryption;
 	key = crypto.scryptSync(envKey, envSalt, 24);
 }
 
-export function encrypt(data: EncryptedConfig): string {
-	try {
-		const dataStr = JSON.stringify(data);
-		const iv = crypto.randomBytes(16);
-		const cipher = crypto.createCipheriv(algorithm, key, iv);
-		const encrypted = Buffer.concat([cipher.update(dataStr), cipher.final()]);
-		return `${iv.toString('hex')}:${encrypted.toString('hex')}`;
-	} catch (error) {
-		getLogger('encryption').error({ err: error }, 'Error encrypting data');
-		return '';
-	}
+export function encryptString(data: string): string {
+	const iv = crypto.randomBytes(16);
+	const cipher = crypto.createCipheriv(algorithm, key, iv);
+	const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+	return `${iv.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
-export function decrypt(data: string): EncryptedConfig | string {
+export function decryptString(data: string): string {
+	const [iv, encrypted] = data.split(':');
+	const decipher = crypto.createDecipheriv(
+		algorithm,
+		key,
+		Buffer.from(iv, 'hex'),
+	);
+	const decrypted = Buffer.concat([
+		decipher.update(Buffer.from(encrypted, 'hex')),
+		decipher.final(),
+	]);
+
+	return decrypted.toString();
+}
+
+const parseJson = (data: string): unknown => {
 	try {
-		const [iv, encrypted] = data.split(':');
-		const decipher = crypto.createDecipheriv(
-			algorithm,
-			key,
-			Buffer.from(iv, 'hex'),
-		);
-		const decrypted = Buffer.concat([
-			decipher.update(Buffer.from(encrypted, 'hex')),
-			decipher.final(),
-		]);
+		return JSON.parse(data);
+	} catch {
+		return null;
+	}
+};
 
-		// For backwards compatibility
-		try {
-			const parsed = JSON.parse(decrypted.toString());
-			if (
-				typeof parsed === 'object' &&
-				parsed !== null &&
-				'simklToken' in parsed &&
-				'selectedCatalogs' in parsed
-			) {
-				return parsed;
-			}
-		} catch {
-			// Do nothing
-		}
-
-		return decrypted.toString();
+export function decrypt(data: string): EncryptedConfig | string {
+	let decrypted: string;
+	try {
+		decrypted = decryptString(data);
 	} catch (error) {
 		getLogger('encryption').warn({ err: error }, 'Error decrypting data');
 		return { simklToken: '', selectedCatalogs: '' };
 	}
-}
 
-export function generateEncryptedConfig(
-	simklToken: string,
-	selectedCatalogs: SelectedCatalog[],
-): string {
-	return encrypt({
-		simklToken,
-		selectedCatalogs: selectedCatalogs
-			.map(({ catalog }) => catalogToInt(catalog))
-			.join(''),
-		sortOptions: selectedCatalogs.map(({ sort }) => sortToInt(sort)).join(''),
-	});
+	// For backwards compatibility
+	const parsed = parseJson(decrypted);
+
+	return isRecord(parsed) &&
+		'simklToken' in parsed &&
+		'selectedCatalogs' in parsed
+		? (parsed as EncryptedConfig)
+		: decrypted;
 }
 
 const decodeCatalog = (

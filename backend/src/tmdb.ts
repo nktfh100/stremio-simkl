@@ -1,6 +1,7 @@
 import axios from 'axios';
+import PQueue from 'p-queue';
 
-import getClient from '@/cache';
+import { readCache, writeCache } from '@/lib/jsonCache';
 import { CleanedTMDBMovie, CleanedTMDBShow } from '@/types';
 import { cleanTMDBMovieMeta, cleanTMDBShowMeta } from '@/utils';
 import { getConfig } from './lib/config';
@@ -17,10 +18,18 @@ const tmdbAxios = axios.create({
 	},
 });
 
+// TMDB allows about 40 requests per second
+const tmdbQueue = new PQueue({
+	concurrency: 10,
+	interval: 1000,
+	intervalCap: 20,
+	strict: true,
+});
+
 const cacheTTL = 60 * 60 * 24 * 30;
 const missCacheTTL = 60 * 60 * 24;
 
-type CleanedTMDBMeta = CleanedTMDBMovie | CleanedTMDBShow;
+export type CleanedTMDBMeta = CleanedTMDBMovie | CleanedTMDBShow;
 
 const endpoints: Record<
 	StremioMediaType,
@@ -56,15 +65,18 @@ export async function getTMDBMeta(
 
 	const key = endpoint.cacheKey(tmdbId);
 
-	const cached = await getCachedMeta(key);
+	// null = known to be missing on TMDB
+	const cached = await readCache<CleanedTMDBMeta | null>(key);
 	if (cached !== undefined) return cached;
 
 	try {
-		const result = await tmdbAxios.get(`/${endpoint.path}/${tmdbId}`);
+		const result = await tmdbQueue.add(() =>
+			tmdbAxios.get(`/${endpoint.path}/${tmdbId}`),
+		);
 
 		const cleanedMeta = endpoint.clean(result.data);
 
-		await cacheMeta(key, cleanedMeta, cacheTTL);
+		await writeCache(key, cleanedMeta, cacheTTL);
 
 		return cleanedMeta;
 	} catch (error: any) {
@@ -77,7 +89,7 @@ export async function getTMDBMeta(
 
 		if (isMissing(error)) {
 			getLogger('tmdb').debug(details, 'TMDB item not found');
-			await cacheMeta(key, null, missCacheTTL);
+			await writeCache(key, null, missCacheTTL);
 		} else {
 			getLogger('tmdb').error(details, 'TMDB API ERROR');
 		}
@@ -87,38 +99,3 @@ export async function getTMDBMeta(
 }
 
 const isMissing = (error: any) => error.response?.status === 404;
-
-// undefined = nothing cached, null = cache miss
-async function getCachedMeta(
-	key: string,
-): Promise<CleanedTMDBMeta | null | undefined> {
-	try {
-		const redisClient = getClient();
-		if (!redisClient) return undefined;
-
-		const dataStr = await redisClient.get(key);
-		if (dataStr === null) return undefined;
-
-		return JSON.parse(dataStr);
-	} catch (error) {
-		getLogger('tmdb').error({ err: error, key }, 'Failed to read cached meta');
-		return undefined;
-	}
-}
-
-async function cacheMeta(
-	key: string,
-	meta: CleanedTMDBMeta | null,
-	ttl: number,
-): Promise<void> {
-	try {
-		const redisClient = getClient();
-		if (!redisClient) return;
-
-		await redisClient.set(key, JSON.stringify(meta), {
-			EX: ttl,
-		});
-	} catch (error) {
-		getLogger('tmdb').error({ err: error, key }, 'Failed to cache meta');
-	}
-}
