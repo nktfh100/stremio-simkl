@@ -5,16 +5,19 @@ import {
 	TMDBShowResponse,
 } from '@/types';
 import {
+	CustomCatalog,
 	SelectedCatalog,
 	SortOption,
 	allCatalogs,
 	allSortOptions,
+	customCatalogTypes,
+	isCustomCatalogId,
 	resolveSort,
 } from '@shared/catalogs';
 import { StremioMediaType } from './lib/mediaTypes';
 
 const simklCacheUrl = 'https://wsrv.nl/?url=https://simkl.in';
-export function generatePosterUrl(poster: string): string {
+export function generatePosterUrl(poster: string | null): string {
 	if (!poster) {
 		return `${simklCacheUrl}/poster_no_pic.png`;
 	}
@@ -88,13 +91,28 @@ export function cleanTMDBMovieMeta(meta: TMDBMovieResponse): CleanedTMDBMovie {
 	};
 }
 
+const maxCatalogNameLength = 200;
+
+const isValidCustomCatalog = (entry: any): entry is CustomCatalog =>
+	isCustomCatalogId(entry.catalog) &&
+	typeof entry.name === 'string' &&
+	customCatalogTypes.includes(entry.type);
+
 export function validateCatalogs(catalogs: any[]): SelectedCatalog[] {
 	const valid = catalogs
 		.map((entry) => (typeof entry === 'string' ? { catalog: entry } : entry))
-		.filter((entry) => entry && allCatalogs.includes(entry.catalog))
-		.map(({ catalog, sort }) => ({
-			catalog,
-			sort: resolveSort(catalog, sort),
+		.filter(
+			(entry) =>
+				entry &&
+				(allCatalogs.includes(entry.catalog) || isValidCustomCatalog(entry)),
+		)
+		.map((entry) => ({
+			catalog: entry.catalog,
+			sort: resolveSort(entry.catalog, entry.sort),
+			...(isValidCustomCatalog(entry) && {
+				name: entry.name.slice(0, maxCatalogNameLength),
+				type: entry.type,
+			}),
 		}));
 
 	const byCatalog = new Map(valid.map((entry) => [entry.catalog, entry]));

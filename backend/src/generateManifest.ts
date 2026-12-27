@@ -1,6 +1,16 @@
 import { slugify } from '@/utils';
-import { SelectedCatalog, catalogExtra, catalogsData } from '@shared/catalogs';
+import {
+	SelectedCatalog,
+	catalogExtra,
+	catalogsData,
+	isCustomCatalog,
+} from '@shared/catalogs';
 import { ADDON_VERSION } from '@shared/version';
+
+const catalogDetails = (entry: SelectedCatalog) =>
+	isCustomCatalog(entry)
+		? { id: entry.catalog, type: entry.type, name: `SIMKL ${entry.name}` }
+		: catalogsData[entry.catalog];
 
 export default function generateManifest(
 	user: string,
@@ -23,10 +33,10 @@ export default function generateManifest(
 		id += '.' + slugify(user);
 	}
 	const catalogs = selectedCatalogs
-		.filter(({ catalog }) => !!catalogsData[catalog])
-		.map(({ catalog, sort }) => ({
-			...catalogsData[catalog],
-			extra: catalogExtra(catalog, sort),
+		.filter((entry) => !!catalogDetails(entry))
+		.map((entry) => ({
+			...catalogDetails(entry),
+			extra: catalogExtra(entry.catalog, entry.sort),
 		}));
 
 	return {

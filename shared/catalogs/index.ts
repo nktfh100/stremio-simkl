@@ -7,6 +7,7 @@ export enum SortOption {
 	TOTAL_EPISODES = 'Total Episodes',
 	PROGRESS = 'My Progress',
 	NEXT_EPISODE = 'Next Episode Date',
+	LIST_ORDER = 'List Order',
 }
 
 // V1 links store sort options by position, so only add new ones at the end
@@ -31,7 +32,7 @@ export const defaultCatalogs = [
 	CatalogType.SERIES_PLAN_TO_WATCH,
 ];
 
-export const frontendCatalogNames: Record<CatalogType, string> = {
+const frontendCatalogNames: Record<CatalogType, string> = {
 	[CatalogType.MOVIE_PLAN_TO_WATCH]: 'Movies Plan To Watch',
 	[CatalogType.MOVIE_COMPLETED]: 'Movies Completed',
 	[CatalogType.SERIES_WATCHING]: 'Series Watching',
@@ -42,10 +43,44 @@ export const frontendCatalogNames: Record<CatalogType, string> = {
 	[CatalogType.ANIME_COMPLETED]: 'Anime Completed',
 };
 
-export type SelectedCatalog = {
+export type BuiltInCatalog = {
 	catalog: CatalogType;
 	sort: SortOption;
 };
+
+const customCatalogPrefix = 'simkl-list-';
+
+const customCatalogPattern = new RegExp(`^${customCatalogPrefix}\\d+$`);
+
+export type CustomCatalogId = `${typeof customCatalogPrefix}${number}`;
+
+export const customCatalogTypes = ['movie', 'series', 'anime'] as const;
+
+export type CustomCatalog = {
+	catalog: CustomCatalogId;
+	sort: SortOption;
+	name: string;
+	type: (typeof customCatalogTypes)[number];
+};
+
+export type SelectedCatalog = BuiltInCatalog | CustomCatalog;
+
+export type CatalogId = SelectedCatalog['catalog'];
+
+export const toCustomCatalogId = (listId: number): CustomCatalogId =>
+	`${customCatalogPrefix}${listId}`;
+
+export const isCustomCatalogId = (
+	catalog: unknown,
+): catalog is CustomCatalogId =>
+	typeof catalog === 'string' && customCatalogPattern.test(catalog);
+
+export const getCustomListId = (catalog: CustomCatalogId) =>
+	Number(catalog.slice(customCatalogPrefix.length));
+
+export const isCustomCatalog = (
+	entry: SelectedCatalog,
+): entry is CustomCatalog => isCustomCatalogId(entry.catalog);
 
 const isPlanToWatch = (catalog: string) => catalog.includes('plan-to-watch');
 
@@ -53,7 +88,7 @@ const isMovieCatalog = (catalog: string) => catalog.endsWith('-movie');
 
 const isWatching = (catalog: string) => catalog.includes('watching');
 
-export const catalogSortOptions = (catalog: string) => [
+const builtInSortOptions = (catalog: string) => [
 	SortOption.RECENTLY_ADDED,
 	...(isPlanToWatch(catalog)
 		? []
@@ -66,21 +101,42 @@ export const catalogSortOptions = (catalog: string) => [
 		: []),
 ];
 
-export const defaultCatalogSort = (catalog: string) =>
-	isPlanToWatch(catalog) ? SortOption.YEAR : SortOption.LAST_WATCHED;
+const customSortOptions = [
+	SortOption.LIST_ORDER,
+	SortOption.YEAR,
+	SortOption.TITLE,
+];
 
-export const resolveSort = (catalog: CatalogType, sort?: SortOption) =>
+export const catalogSortOptions = (catalog: string) =>
+	isCustomCatalogId(catalog) ? customSortOptions : builtInSortOptions(catalog);
+
+export const defaultCatalogSort = (catalog: string) => {
+	if (isCustomCatalogId(catalog)) return SortOption.LIST_ORDER;
+
+	return isPlanToWatch(catalog) ? SortOption.YEAR : SortOption.LAST_WATCHED;
+};
+
+export const resolveSort = (catalog: string, sort?: SortOption | null) =>
 	catalogSortOptions(catalog).find((option) => option === sort) ??
 	defaultCatalogSort(catalog);
 
-export const toSelectedCatalogs = (
-	catalogs: CatalogType[],
-): SelectedCatalog[] =>
+export const toSelectedCatalogs = (catalogs: CatalogType[]): BuiltInCatalog[] =>
 	catalogs.map((catalog) => ({ catalog, sort: defaultCatalogSort(catalog) }));
+
+const customCatalogTypeNames: Record<CustomCatalog['type'], string> = {
+	movie: 'Movies',
+	series: 'Series',
+	anime: 'Anime',
+};
+
+export const getCatalogLabel = (entry: SelectedCatalog) =>
+	isCustomCatalog(entry)
+		? `${entry.name} (${customCatalogTypeNames[entry.type]})`
+		: frontendCatalogNames[entry.catalog];
 
 export const defaultSelectedCatalogs = toSelectedCatalogs(defaultCatalogs);
 
-export const catalogExtra = (catalog: CatalogType, sort: SortOption) => [
+export const catalogExtra = (catalog: string, sort: SortOption) => [
 	{
 		name: 'skip',
 		isRequired: false,

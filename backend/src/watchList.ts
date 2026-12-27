@@ -41,7 +41,7 @@ const watchListKey = (
 	status: SimklListStatus,
 ) => `simkl:list:${accountId}:${type}:${status}`;
 
-const getActivities = (accountId: number, token: string) => {
+export const getActivities = (accountId: number, token: string) => {
 	const key = activitiesKey(accountId);
 
 	return shareRequest(key, async () => {

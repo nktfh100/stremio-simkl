@@ -3,6 +3,7 @@ import { useState } from 'react';
 import LinkBtn from '@/components/LinkBtn/LinkBtn';
 import { SelectCatalogs } from '@/components/SelectCatalogs/SelectCatalogs';
 import DeleteData from '@/components/Setup/DeleteData';
+import { useCustomCatalogs } from '@/hooks/useCustomCatalogs';
 import { useSaveCatalogs } from '@/hooks/useSaveCatalogs';
 import { SetupData } from '@/hooks/useSetup';
 import { authStartUrl, rememberAddonKey } from '@/lib/session';
@@ -23,6 +24,7 @@ export default function Setup({
 	const [selectedCatalogs, setSelectedCatalogs] = useState(
 		setup.selectedCatalogs,
 	);
+	const customCatalogs = useCustomCatalogs(addonKey);
 	const { isSaving, saveFailed, saveCatalogs } = useSaveCatalogs(addonKey);
 
 	const handleCatalogChange = (catalogs: SelectedCatalog[]) => {
@@ -35,6 +37,7 @@ export default function Setup({
 			<h2 className={styles['welcome']}>Connected as {setup.username}</h2>
 			<SelectCatalogs
 				selectedCatalogs={selectedCatalogs}
+				customCatalogs={customCatalogs}
 				onChange={handleCatalogChange}
 			/>
 

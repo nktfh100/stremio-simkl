@@ -1,21 +1,17 @@
 import { useDrag, useDrop } from 'react-dnd';
 import styles from './CatalogItem.module.scss';
-import {
-	CatalogType,
-	SortOption,
-	catalogSortOptions,
-	frontendCatalogNames,
-} from '@shared/catalogs';
+import { CatalogId, SortOption, catalogSortOptions } from '@shared/catalogs';
 import { useRef } from 'react';
 import type { Identifier, XYCoord } from 'dnd-core';
 import { isMobileDevice } from '@/lib/utils';
 
 type CatalogItemProps = {
-	catalog: CatalogType;
+	catalog: CatalogId;
+	label: string;
 	index: number;
 	moveCatalog: (dragIndex: number, hoverIndex: number) => void;
-	toggleSelect: (catalog: CatalogType) => void;
-	setSort: (catalog: CatalogType, sort: SortOption) => void;
+	toggleSelect: (catalog: CatalogId) => void;
+	setSort: (catalog: CatalogId, sort: SortOption) => void;
 	isSelected: boolean;
 	sort: SortOption;
 };
@@ -23,13 +19,14 @@ type CatalogItemProps = {
 type DragItem = {
 	index: number;
 	type: 'CATALOG';
-	catalog: CatalogType;
+	catalog: CatalogId;
 };
 
 const isMobile = isMobileDevice();
 
 export const CatalogItem = ({
 	catalog,
+	label,
 	index,
 	moveCatalog,
 	toggleSelect,
@@ -122,7 +119,7 @@ export const CatalogItem = ({
 			<span ref={dragHandleRef} className={styles['drag-handle']}>
 				☰
 			</span>
-			{frontendCatalogNames[catalog]}
+			{label}
 			<select
 				className={styles['catalog-sort']}
 				value={sort}

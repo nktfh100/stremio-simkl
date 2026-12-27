@@ -9,6 +9,7 @@ Stremio addon to display your Simkl Watchlists.
 ## Features
 
 - Choose which Simkl catalogs to show + reorder support
+- Show your Simkl custom lists, and lists that you follow or share (Simkl PRO or VIP only). Sort them by list order, year or title.
 - Sort each Simkl catalog by recently added, last watched, rating, year or title. Series and anime can also be sorted by total episodes, your progress or next episode date.
 - Optional RPDB posters.
 

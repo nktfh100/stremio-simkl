@@ -1,18 +1,57 @@
-import axios from 'axios';
 import { Express } from 'express';
 
+import { withInstallationAccessToken } from '@/auth/tokenManager';
 import {
-	SimklUnavailableError,
-	withInstallationAccessToken,
-} from '@/auth/tokenManager';
-import { buildCatalog, getSimklListType, parseCatalogExtra } from '@/catalog';
+	CatalogRequest,
+	buildCatalog,
+	buildCustomCatalog,
+	getSimklListType,
+	parseCatalogExtra,
+} from '@/catalog';
+import { getCustomListItems } from '@/customLists';
+import { Installation } from '@/db/types';
 import { findInstallationOrSend404 } from '@/installation';
 import { hashToken, markUserActive } from '@/lib/activeUsers';
 import {
+	SimklMediaType,
 	StremioMediaType,
 	convertStremioMediaTypeToSimkl,
 } from '@/lib/mediaTypes';
+import { sendSimklError } from '@/lib/simklError';
 import { getWatchList } from '@/watchList';
+import { getCustomListId, isCustomCatalogId } from '@shared/catalogs';
+
+const getCatalogItems = async (
+	installation: Installation,
+	simklMediaType: SimklMediaType,
+	catalogRequest: CatalogRequest,
+) => {
+	const { catalogName } = catalogRequest;
+	const accountId = installation.simklAccountId;
+
+	if (isCustomCatalogId(catalogName)) {
+		const listItems = await withInstallationAccessToken(installation, (token) =>
+			getCustomListItems({
+				accountId,
+				token,
+				listId: getCustomListId(catalogName),
+			}),
+		);
+
+		return buildCustomCatalog({ ...catalogRequest, catalogName }, listItems);
+	}
+
+	const userHistory = await withInstallationAccessToken(installation, (token) =>
+		getWatchList({
+			accountId,
+			token,
+			type: simklMediaType,
+			status: getSimklListType(catalogName),
+		}),
+	);
+
+	return buildCatalog(catalogRequest, userHistory);
+};
 
 export default function registerV2CatalogRoute(app: Express) {
 	app.get(
@@ -28,47 +67,17 @@ export default function registerV2CatalogRoute(app: Express) {
 					return;
 				}
 
-				const userHistory = await withInstallationAccessToken(
-					installation,
-					(token) =>
-						getWatchList({
-							accountId: installation.simklAccountId,
-							token,
-							type: simklMediaType,
-							status: getSimklListType(req.params.list),
-						}),
-				);
-				const items = await buildCatalog(
-					{
-						mediaType: req.params.type as StremioMediaType,
-						catalogName: req.params.list,
-						...parseCatalogExtra(req.params.extra),
-						selectedCatalogs: installation.catalogs,
-					},
-					userHistory,
-				);
+				const items = await getCatalogItems(installation, simklMediaType, {
+					mediaType: req.params.type as StremioMediaType,
+					catalogName: req.params.list,
+					...parseCatalogExtra(req.params.extra),
+					selectedCatalogs: installation.catalogs,
+				});
 
 				markUserActive(hashToken(installation.addonKey));
 				res.set('Cache-Control', 'no-cache').send({ metas: items });
 			} catch (error) {
-				if (error instanceof SimklUnavailableError) {
-					req.log.warn({ err: error }, 'Simkl V2 token refresh failed');
-					res.status(502).send({ error: 'Simkl is unavailable' });
-					return;
-				}
-
-				if (axios.isAxiosError(error)) {
-					if (error.response?.status === 429) {
-						res.status(429).send({ error: 'Simkl rate limit reached' });
-						return;
-					}
-
-					req.log.warn({ err: error }, 'Simkl V2 request failed');
-					res.status(502).send({ error: 'Simkl is unavailable' });
-					return;
-				}
-
-				next(error);
+				sendSimklError(error, req, res, next);
 			}
 		},
 	);

@@ -1,9 +1,9 @@
 import { encryptString } from '@/encryption';
-import { SelectedCatalog, allCatalogs, allSortOptions } from '@shared/catalogs';
+import { BuiltInCatalog, allCatalogs, allSortOptions } from '@shared/catalogs';
 
 export const createV1Config = (
 	simklToken: string,
-	selectedCatalogs: SelectedCatalog[],
+	selectedCatalogs: BuiltInCatalog[],
 ) =>
 	encryptString(
 		JSON.stringify({

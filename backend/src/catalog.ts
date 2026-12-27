@@ -6,17 +6,28 @@ import {
 } from '@/lib/mediaTypes';
 import { generateRPDBPosterUrl, mediaHasRPDBPoster } from '@/rpdb';
 import { CleanedTMDBMeta, getTMDBMeta } from '@/tmdb';
-import { SimklHistoryResponse, SimklMovie, SimklShow } from '@/types';
+import { SimklHistoryResponse, SimklShow } from '@/types';
 import { createReleaseInfo, generatePosterUrl, parseSortOption } from '@/utils';
 import {
+	CustomCatalogId,
 	SelectedCatalog,
 	SortOption,
 	defaultCatalogSort,
+	resolveSort,
 } from '@shared/catalogs';
 
 const CATALOG_PAGE_SIZE = 50;
 
-type SimklItem = SimklMovie | SimklShow;
+type SimklItemMeta = {
+	title: string;
+	poster: string | null;
+	year: number | null;
+	ids: { simkl: number; imdb: string; tmdb?: string };
+};
+
+// Custom list titles have no watch data
+export type SimklItem = Partial<Omit<SimklShow, 'show'>> &
+	({ movie: SimklItemMeta } | { show: SimklItemMeta });
 
 type SimklListType = (typeof simklListTypes)[keyof typeof simklListTypes];
 
@@ -63,21 +74,23 @@ export const parseCatalogExtra = (extra: string | undefined) => {
 };
 
 const getItemMeta = (item: SimklItem) =>
-	(item as SimklMovie).movie || (item as SimklShow).show;
+	'movie' in item ? item.movie : item.show;
 
-const toTimestamp = (date: null | string) =>
+const toTimestamp = (date?: null | string) =>
 	date ? new Date(date).getTime() : 0;
 
-const getProgress = (item: SimklItem) => {
-	const airedEpisodes =
-		item.total_episodes_count - item.not_aired_episodes_count;
+const getProgress = ({
+	total_episodes_count = 0,
+	not_aired_episodes_count = 0,
+	watched_episodes_count = 0,
+}: SimklItem) => {
+	const airedEpisodes = total_episodes_count - not_aired_episodes_count;
 
-	return airedEpisodes > 0 ? item.watched_episodes_count / airedEpisodes : 0;
+	return airedEpisodes > 0 ? watched_episodes_count / airedEpisodes : 0;
 };
 
 const getNextEpisodeTime = (item: SimklItem) =>
-	toTimestamp((item as SimklShow).next_to_watch_info?.date ?? null) ||
-	Number.MAX_SAFE_INTEGER;
+	toTimestamp(item.next_to_watch_info?.date) || Number.MAX_SAFE_INTEGER;
 
 type Comparator = (a: SimklItem, b: SimklItem) => number;
 
@@ -114,11 +127,12 @@ const sortComparators: Record<SortOption, Comparator> = {
 	[SortOption.NEXT_EPISODE]: titleFallback(
 		(a, b) => getNextEpisodeTime(a) - getNextEpisodeTime(b),
 	),
+	[SortOption.LIST_ORDER]: () => 0,
 };
 
 type CatalogList = {
 	mediaType: StremioMediaType;
-	listType: SimklListType;
+	listType: SimklListType | 'custom';
 };
 
 type ResolvedItem = CatalogList & {
@@ -140,7 +154,7 @@ const isFinishedShow = (
 	mediaType === StremioMediaType.Series &&
 	listType === 'watching' &&
 	item.watched_episodes_count != 0 &&
-	!(item as SimklShow).next_to_watch;
+	!item.next_to_watch;
 
 const hasImdbId = (item: SimklItem) => Boolean(getItemMeta(item).ids.imdb);
 
@@ -150,7 +164,7 @@ const buildDescription = ({
 	resolvedType,
 	tmdbMeta,
 }: ResolvedItem) => {
-	const nextEpisode = (item as SimklShow).next_to_watch;
+	const nextEpisode = item.next_to_watch;
 	const showNextEpisode =
 		resolvedType === StremioMediaType.Series &&
 		listType === 'watching' &&
@@ -178,7 +192,7 @@ const toCatalogItem = async (
 	const { ids, title } = getItemMeta(item);
 	const resolvedType =
 		mediaType === StremioMediaType.Anime
-			? (item as SimklShow).anime_type === SimklAnimeType.Movie
+			? item.anime_type === SimklAnimeType.Movie
 				? StremioMediaType.Movie
 				: StremioMediaType.Series
 			: mediaType;
@@ -203,6 +217,23 @@ const toCatalogItem = async (
 	};
 };
 
+const buildPage = (
+	items: SimklItem[],
+	list: CatalogList,
+	sort: SortOption,
+	skip: number,
+) =>
+	Promise.all(
+		items
+			.filter((item) => hasImdbId(item) && !isFinishedShow(item, list))
+			.sort(sortComparators[sort])
+			.slice(skip, skip + CATALOG_PAGE_SIZE)
+			.map((item) => toCatalogItem(item, list)),
+	);
+
+const getSavedSort = (catalogName: string, catalogs: SelectedCatalog[]) =>
+	catalogs.find(({ catalog }) => catalog === catalogName)?.sort;
+
 export const buildCatalog = async (
 	{ mediaType, catalogName, skip, sort, selectedCatalogs }: CatalogRequest,
 	userHistory: SimklHistoryResponse,
@@ -212,13 +243,33 @@ export const buildCatalog = async (
 
 	const list = { mediaType, listType: getSimklListType(catalogName) };
 	const defaultSort =
-		selectedCatalogs.find(({ catalog }) => catalog === catalogName)?.sort ??
+		getSavedSort(catalogName, selectedCatalogs) ??
 		defaultCatalogSort(catalogName);
 
-	const pageItems = (userHistory[simklMediaType] || [])
-		.filter((item: SimklItem) => hasImdbId(item) && !isFinishedShow(item, list))
-		.sort(sortComparators[sort || defaultSort])
-		.slice(skip, skip + CATALOG_PAGE_SIZE);
-
-	return Promise.all(pageItems.map((item) => toCatalogItem(item, list)));
+	return buildPage(
+		userHistory[simklMediaType] || [],
+		list,
+		sort || defaultSort,
+		skip,
+	);
 };
+
+export const buildCustomCatalog = (
+	{
+		mediaType,
+		catalogName,
+		skip,
+		sort,
+		selectedCatalogs,
+	}: CatalogRequest & { catalogName: CustomCatalogId },
+	items: SimklItem[],
+): Promise<CatalogItem[]> =>
+	buildPage(
+		items,
+		{ mediaType, listType: 'custom' },
+		resolveSort(
+			catalogName,
+			sort ?? getSavedSort(catalogName, selectedCatalogs),
+		),
+		skip,
+	);

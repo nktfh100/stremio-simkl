@@ -169,6 +169,22 @@ export interface SimklMovie {
 	movie: SimklMeta;
 }
 
+export interface SimklCustomList {
+	id: number;
+	name: string;
+	media_type: string;
+	type: string;
+	updated_at: string;
+}
+
+export interface SimklCustomListItem {
+	title: string;
+	year: number | null;
+	poster: string | null;
+	anime_type?: SimklAnimeType;
+	ids: { simkl_id: number; imdb?: string; tmdb?: string };
+}
+
 export interface SimklHistoryResponse {
 	movies?: SimklMovie[];
 	shows?: SimklShow[];
